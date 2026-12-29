@@ -1,6 +1,6 @@
 """
 
-    Copyright (c) 2017-2021 Martin F. Falatic
+    Copyright (c) 2017-2026 Martin F. Falatic
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -171,6 +171,9 @@ def validate_args(headline):
         logger.error('No valid digests selected')
         return False
     logger.info('digests to run: %s', ', '.join(control_data['selected_digests']))
+
+    logger.info('system_names: %s', ', '.join(control_data['system_names']))
+    logger.info('drive_names: %s', ', '.join(control_data['drive_names']))
 
     if args.excluded_files:
         for val in args.excluded_files:

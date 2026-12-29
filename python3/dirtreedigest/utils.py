@@ -1,6 +1,6 @@
 """
 
-    Copyright (c) 2017-2021 Martin F. Falatic
+    Copyright (c) 2017-2026 Martin F. Falatic
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -97,6 +97,15 @@ def split_win_drive(elem):
     if mval:
         return (mval.group(1), mval.group(2))
     return ('', elem)
+
+
+def is_drive_root(path):
+    """ Check if a path is the top of a drive (or on Unix, a mount point) """
+    path = os.path.abspath(path)
+    if sys.platform == 'win32':
+        (drive, rest) = os.path.splitdrive(path)
+        return drive.endswith(':') and not rest.strip('/\\')
+    return os.path.ismount(path)
 
 
 def get_relative_path(root, elem):

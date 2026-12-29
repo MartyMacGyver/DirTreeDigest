@@ -1,6 +1,6 @@
 """
 
-    Copyright (c) 2017-2021 Martin F. Falatic
+    Copyright (c) 2017-2026 Martin F. Falatic
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -32,6 +32,23 @@ if dtutils.shared_memory_available():
     from multiprocessing import shared_memory  # Python 3.8+
 else:
     shared_memory = None
+
+
+# MuxCopy's record of a tree, kept in the root of that tree. These describe the
+# tree rather than being part of it, and change whenever it's updated.
+MUXCOPY_RECORD_FILES = (
+    'muxcopy.thd',
+    'muxcopy.prev.thd',
+    'muxcopy.tmp.thd',
+    'muxcopy.journal.thd',
+)
+
+
+def is_muxcopy_record(name):
+    """ Check if a file in the root of the tree is part of MuxCopy's record """
+    if sys.platform == 'win32':
+        name = name.lower()
+    return name in MUXCOPY_RECORD_FILES
 
 
 # pylint: disable=bad-whitespace
@@ -67,6 +84,11 @@ class Walker(object):
     def _init_misc(self, control_data):
         """ Initialize items """
         control_data['debug_queue'] = multiprocessing.Queue()
+        ignore_case = control_data['ignore_path_case'] or sys.platform == 'win32'
+        control_data['system_name_pats'] = dtutils.compile_patterns(control_data['system_names'], ignore_case)
+        control_data['drive_name_pats'] = []
+        if dtutils.is_drive_root(control_data['root_dir']):
+            control_data['drive_name_pats'] = dtutils.compile_patterns(control_data['drive_names'], ignore_case)
         control_data['ignored_file_pats'] = dtutils.compile_patterns(
             control_data['ignored_files'],
             control_data['ignore_path_case'],
@@ -209,6 +231,13 @@ class Walker(object):
             results=results)
         return results
 
+    def _is_system_element(self, control_data, root_dir, pathname):
+        """ Check if an element belongs to the drive or system, not to the data """
+        if dtutils.elem_is_matched(root_dir, pathname, control_data['system_name_pats']):
+            return True
+        return root_dir == control_data['root_dir'] and dtutils.elem_is_matched(
+            root_dir, pathname, control_data['drive_name_pats'])
+
     def _walk_tree(self, control_data, root_dir, callback, results):
         """ Re-entrant directory tree walker """
         try:
@@ -233,6 +262,11 @@ class Walker(object):
                 self.logger.warning('FileNotFoundError %s', root_dir)
                 control_data['counts']['errors'] += 1
                 continue
+            if self._is_system_element(control_data, root_dir, pathname):
+                kind = 'D' if stat.S_ISDIR(stats.st_mode) else 'F'
+                self.logger.info(f'{kind} IGNORED: {pathname} (belongs to the drive or system)')
+                control_data['counts']['ignored'] += 1
+                continue
             if stat.S_ISDIR(stats.st_mode):
                 if dtutils.elem_is_matched(
                         root_dir,
@@ -250,6 +284,10 @@ class Walker(object):
                     callback=callback,
                     results=results)
             elif stat.S_ISREG(stats.st_mode):
+                if root_dir == control_data['root_dir'] and is_muxcopy_record(elem):
+                    self.logger.info(f'F IGNORED: {pathname} (MuxCopy record of this tree)')
+                    control_data['counts']['ignored'] += 1
+                    continue
                 if dtutils.elem_is_matched(
                         root_dir,
                         pathname,

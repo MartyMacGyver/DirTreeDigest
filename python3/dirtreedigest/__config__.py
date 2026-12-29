@@ -1,6 +1,6 @@
 ﻿"""
 
-    Copyright (c) 2017-2021 Martin F. Falatic
+    Copyright (c) 2017-2026 Martin F. Falatic
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -20,11 +20,11 @@ import logging
 
 PACKAGE_DATA = {
     'name': 'DirTreeDigest',
-    'version': '1.0.8',
+    'version': '1.1.0',
     'url': 'https://github.com/MartyMacGyver/DirTreeDigest',
     'author': 'Martin F. Falatic',
     'author_email': 'martin@falatic.com',
-    'copyright': 'Copyright (c) 2017-2021',
+    'copyright': 'Copyright (c) 2017-2026',
     'license': 'Apache License 2.0',
     'description': 'Directory Tree Digester and Comparator',
     'long_description': """
@@ -77,6 +77,8 @@ CONTROL_DATA = {
     'max_block_size_mb': 16,
     'max_block_size': None,
     'ignore_path_case': False,
+    'system_names': None,
+    'drive_names': None,
     'ignored_files': None,
     'ignored_dirs': None,
     'counts': {
@@ -132,17 +134,32 @@ CONTROL_DATA['default_digests'] = [
     # 'noop8',
 ]
 
-CONTROL_DATA['ignored_files'] = [
+# Files and directories that are always ignored: things that belong to a drive
+# or its operating system rather than to the data on it. MuxCopy leaves the same
+# names alone (keep the lists in step). Names here must not be ones people give
+# their own files: a wrong entry silently leaves data unverified.
+CONTROL_DATA['system_names'] = [
+    '$RECYCLE.BIN',
+    'System Volume Information',
+    'Config.Msi',
+    'msdownld.tmp',
     'pagefile.sys',
     'hiberfil.sys',
+    'swapfile.sys',
+    '.Spotlight-V100',  # These four: macOS, per volume
+    '.fseventsd',
+    '.Trashes',
+    '.DocumentRevisions-V100',
 ]
 
-CONTROL_DATA['ignored_dirs'] = [
-    'Config.Msi',
-    '$RECYCLE.BIN',
-    'Recycled',
+# These are ordinary enough that they're only ignored at the top of a drive
+CONTROL_DATA['drive_names'] = [
+    'Recovery',  # Windows recovery environment
+    'Recycled',  # Recycle bins before Windows Vista
     'Recycler',
-    'System Volume Information',
-    'Temp',
-    'msdownld.tmp',
+    '.bzvol',  # Backblaze's ID of the drive
 ]
+
+# Added to by --xfiles and --xdirs
+CONTROL_DATA['ignored_files'] = []
+CONTROL_DATA['ignored_dirs'] = []

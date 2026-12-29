@@ -89,7 +89,40 @@ At a higher level, the architecture is straightforward:
 
 ## NOTES
 
-  Local testing:
+The original deplication markers:
+
+    M_UNDEF = 0  # Undefined (error case)
+    M_NONE  = 1  # Diff file Name, Diff Data ("no match" anywhere)
+    M_SFSD  = 2  # Same Full name, Same Data (Opposite only)
+    M_SFDD  = 3  # Same Full name, Diff Data (Opposite only)
+    M_SNSD  = 4  # Same file Name, Same Data (Opposite and Same sides)
+    M_DNSD  = 5  # Diff file Name, Same Data (Opposite and Same sides)
+
+`dirtreedigest` leaves out MuxCopy's record of the tree (`muxcopy.thd`, `muxcopy.prev.thd`, `muxcopy.tmp.thd` and `muxcopy.journal.thd`), but only in the root of the tree. Each one is logged as `F IGNORED` and counted as ignored.
+
+It also ignores what belongs to a drive or its operating system rather than to the data on it, regardless of case on Windows. The lists are in `__config__.py`, and MuxCopy leaves the same names alone:
+
+  - At any depth: `$RECYCLE.BIN`, `System Volume Information`, `Config.Msi`, `msdownld.tmp`, `pagefile.sys`, `hiberfil.sys`, `swapfile.sys`, `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.DocumentRevisions-V100`
+  - Only at the top of a drive: `Recovery`, `Recycled`, `Recycler`, `.bzvol`
+
+Before 1.1.0, directories named `Temp`, `Recycled` or `Recycler` were ignored at any depth. When comparing with an older digest file, their contents show up as added.
+
+What `dirtreecmp` reports, comparing left (L, older) to right (R, newer):
+
+    MOD     Same name, different data
+    MOD-T   Same name, different data, but the same modification time (possible bit rot)
+    SAME-T  Same name and data, different modification time
+    UNK     Same name and size, but there's no digest to compare, so the data may or may not be the same
+    ADD     Only in R
+    DEL     Only in L
+    COPY    Only in R, but its data is also in L
+    MOVE    Only in L, but its data is also in R
+
+  - A digest that's missing or a placeholder (`?` not digested, `!` couldn't be read) is unknown: it never matches or differs from anything. If the sizes differ, the data is known to be different; two empty files are the same
+  - Files are compared by the strongest digest known for both of them
+  - If there are unknown digests, the summary counts the files without any (`NoDigL`, `NoDigR`), those compared by another digest than `BestDG` (`Other`), and the `DEL` and `ADD` files that could really be moves or copies (`Unsure`)
+
+Local testing:
 
   `pip install . && dirtreecmp dirtreedigest\test\data_old.thd dirtreedigest\test\data_new.thd`
   `pip install . && dirtreedigest ..\_local_files\test_files\data_old --title data_test --tstamp 0`
@@ -98,6 +131,12 @@ At a higher level, the architecture is straightforward:
 
 ## TODO
 
+  - MuxCopy as the evolution of this tool: `dirtreedigest` makes the digests, `dirtreecmp` compares them to determine what's changed, and `muxcopy` can collect the same digest data while also doing the archiving. It needs efficient multiple digests (as done here) and a source-only mode. Details are in MuxCopy's `DESIGN.md`, section 10.9
+  - `--update` is unreliable (confirmed 2026-12-17):
+    - A file that failed to read (`!`) is never retried while its metadata is unchanged, and the run reports 0 errors
+    - Adding a digest type (say, an md5 record updated with md5,sha1) leaves unchanged files without the new digest (`dirtreecmp` treats it as unknown)
+    - Adding a digest type and also using it for `--altdigest` crashes with a `KeyError` at the first unchanged file
+    - An update file with no entries crashes with an `IndexError`
   - ~~Workers slowly leak memory~~ shared_memory will leak on Windows if you keep calling it. Bug report?
   - Handle timezone changes if comparing timestamps?
   - Attribute checks
